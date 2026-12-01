@@ -4,6 +4,8 @@
 
 [![Deploy with Clawnify](https://app.clawnify.com/deploy-button.svg)](https://app.clawnify.com/deploy?repo=clawnify/OpenCounsel)
 
+Part of the [Clawnify v1 library](https://www.clawnify.com/v1/contract-review?utm_source=github&utm_medium=readme&utm_campaign=OpenCounsel): working internal apps you add to your workspace and adapt to your business.
+
 Matter-scoped document review for legal teams — where a citation is **checked, not promised**.
 
 Upload the contracts, write the questions once, and let your AI agent fill a spreadsheet-style grid across every document. Every answer must carry a quote copied from the source, and the app locates that quote in the document's own text before it will display it as an answer. A quote it cannot find is shown as **unresolved**, never as a result.
