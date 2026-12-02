@@ -1,0 +1,56 @@
+{
+  "shots": [
+    {
+      "name": "review",
+      "caption": "Ask every document the same questions and read the answers in one grid, each with the page it came from.",
+      "steps": [
+        { "click": { "text": "Project Aurora — NDAs", "selector": "a" } },
+        { "click": { "text": "NDA review — round 1", "selector": "a" } }
+      ]
+    },
+    {
+      "name": "citation",
+      "caption": "Open an answer to see the passage it quotes, checked against the document's own text.",
+      "steps": [
+        { "click": { "text": "Project Aurora — NDAs", "selector": "a" } },
+        { "click": { "text": "NDA review — round 1", "selector": "a" } },
+        { "click": { "text": "3 years from the Effective Date", "selector": "button" } }
+      ]
+    },
+    {
+      "name": "rejected",
+      "caption": "An answer whose quote is not in the document is held back, with the reason it was rejected.",
+      "steps": [
+        { "click": { "text": "Project Aurora — NDAs", "selector": "a" } },
+        { "click": { "text": "NDA review — round 1", "selector": "a" } },
+        { "click": { "text": "unresolved", "selector": "button" } }
+      ]
+    },
+    {
+      "name": "new-review",
+      "caption": "Start a review from a saved workflow, or write your own questions, one per line.",
+      "steps": [
+        { "click": { "text": "Project Aurora — NDAs", "selector": "a" } },
+        { "click": { "text": "New review" } }
+      ]
+    },
+    {
+      "name": "workflows",
+      "caption": "Import practitioner-written review criteria, from NDAs and leases to credit agreements.",
+      "steps": [{ "click": { "text": "Workflows", "selector": "a" } }]
+    },
+    {
+      "name": "review-video",
+      "caption": "Open a matter and its review, check a cited answer, then see why another answer was rejected.",
+      "alt": "A recording of OpenCounsel: the cursor opens the Project Aurora NDAs matter and its NDA review, opens the three-year survival answer with its verified quote from page 2, closes it, and opens the Redwood Capital answer that was rejected because its quote does not appear in the document.",
+      "video": true,
+      "steps": [
+        { "click": { "text": "Project Aurora — NDAs", "selector": "a" }, "seconds": 4 },
+        { "click": { "text": "NDA review — round 1", "selector": "a" }, "seconds": 4.5 },
+        { "click": { "text": "3 years from the Effective Date", "selector": "button" }, "seconds": 2.5 },
+        { "click": { "text": "Close" }, "seconds": 0.8 },
+        { "click": { "text": "unresolved", "selector": "button" }, "seconds": 3.5 }
+      ]
+    }
+  ]
+}
