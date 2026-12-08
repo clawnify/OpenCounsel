@@ -50,11 +50,11 @@ export default function App() {
         onNavigate={(item) => navigate(item.href!)}
         standalone={(nav) => (
       <aside className="hidden w-[16.25rem] shrink-0 flex-col border-r border-border bg-surface md:flex">
-        {/* h-14 here and on Toolbar: the sidebar brand row and the page header
+        {/* h-10 here and on Toolbar: the sidebar brand row and the page header
             must share one height so their bottom borders form a single
             unbroken line across the app. Padding-derived heights drift the
             moment a page title gains or loses a subtitle. */}
-        <div className="flex h-14 items-center gap-2 border-b border-border px-4">
+        <div className="flex h-10 items-center gap-2 border-b border-border px-4">
           <Scale className="size-4 text-primary" strokeWidth={2.5} />
           <span className="text-sm font-semibold">OpenCounsel</span>
         </div>
