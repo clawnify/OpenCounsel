@@ -1,9 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Bookmark, Download, Loader2, Play, Quote, TriangleAlert } from "lucide-react";
+import { Bookmark, CircleHelp, Download, FileText, Loader2, Play, Quote, TriangleAlert } from "lucide-react";
 import { embedded } from "@clawnify/app/client";
 import { api, type Cell, type Document, type Review } from "../api";
-import { Badge, Button, Chip, Empty, Eyebrow, Field, Input, Modal, Toolbar } from "../components/ui";
+import {
+  Badge,
+  Button,
+  buttonClass,
+  Chip,
+  Empty,
+  Field,
+  Input,
+  Label,
+  Modal,
+  ModalFooter,
+  Notice,
+  SectionTitle,
+  Skeleton,
+  Toolbar,
+} from "../components/ui";
 
 export default function ReviewGrid() {
   const { id = "" } = useParams();
@@ -139,6 +154,7 @@ export default function ReviewGrid() {
     <>
       <Toolbar
         title={review?.name ?? "Review"}
+        back={{ to: review ? `/matters/${review.matter_id}` : "/matters", label: "Matter" }}
         subtitle={
           review
             ? `${review.answered} answered · ${review.not_found} not addressed · ${review.rejected} unresolved of ${total}`
@@ -152,11 +168,9 @@ export default function ReviewGrid() {
           <Bookmark className="size-4" />
           Save as workflow
         </Button>
-        <a href={`/api/reviews/${id}/export.csv`} download>
-          <Button>
-            <Download className="size-4" />
-            CSV
-          </Button>
+        <a href={`/api/reviews/${id}/export.csv`} download className={buttonClass("secondary")}>
+          <Download className="size-4" />
+          CSV
         </a>
         <Button variant="primary" onClick={run}>
           <Play className="size-4" />
@@ -165,93 +179,103 @@ export default function ReviewGrid() {
       </Toolbar>
 
       <div className="p-6">
-        <Link
-          to={review ? `/matters/${review.matter_id}` : "/matters"}
-          className="mb-4 inline-flex items-center gap-1 text-xs text-muted hover:text-foreground"
-        >
-          <ArrowLeft className="size-3" />
-          Back to matter
-        </Link>
-
         {error ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
 
         {isRunning && !stalled ? (
-          <div className="mb-4 flex items-center gap-2.5 rounded-lg border border-border bg-sunken p-3">
-            <Loader2 className="size-4 shrink-0 animate-spin text-muted" />
-            <div className="text-[0.8125rem]">
-              <strong className="font-semibold">Your agent is reviewing.</strong>{" "}
+          <div className="mb-4">
+            <Notice icon={<Loader2 className="size-4 animate-spin" />}>
+              <strong className="font-semibold text-foreground">Your agent is reviewing.</strong>{" "}
               <span className="data">{filled}</span> of <span className="data">{total}</span> cells so far — this page
               updates itself as answers arrive.
-            </div>
+            </Notice>
           </div>
         ) : null}
 
         {isRunning && stalled ? (
-          <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/25 bg-warning-tint p-3">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
-            <div className="text-[0.8125rem] text-warning">
+          <div className="mb-4">
+            <Notice tone="warning" icon={<TriangleAlert className="size-4" />}>
               <strong className="font-semibold">No answers for a while.</strong> {filled} of {total} cells were filled
               before your agent went quiet. Run the review again to pick up where it stopped — answers already stored
               are kept.
-            </div>
+            </Notice>
           </div>
         ) : null}
 
         {review && review.rejected > 0 ? (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-danger/25 bg-danger-tint p-3">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
-            <div className="text-[0.8125rem] text-danger">
+          <div className="mb-4">
+            <Notice tone="danger" icon={<TriangleAlert className="size-4" />}>
               <strong className="font-semibold">{review.rejected} unresolved</strong> — an answer was offered but its
               quote could not be found in the document, so it is not shown as an answer. Run the review again to retry
               those cells.
-            </div>
+            </Notice>
           </div>
         ) : null}
 
-        {documents.length === 0 || columns.length === 0 ? (
+        {!review ? (
+          // Loading: the grid's shape, so the page does not flash "nothing to review".
+          error ? null : <div className="-mx-6 divide-y divide-rule border-y border-rule">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex h-12 items-center gap-6 px-6">
+                <Skeleton className="w-48" />
+                <Skeleton className="w-24" />
+                <Skeleton className="w-24" />
+                <Skeleton className="w-40" />
+              </div>
+            ))}
+          </div>
+        ) : documents.length === 0 || columns.length === 0 ? (
           <Empty
             title="Nothing to review yet."
             hint="A review needs at least one readable document and one column."
+            action={
+              <Link to={`/matters/${review.matter_id}`} className={buttonClass("secondary")}>
+                <FileText className="size-4" />
+                Open the matter
+              </Link>
+            }
           />
         ) : (
           // Full-bleed: the grid IS this page. Wrapping it in a card would add
           // a redundant frame and steal width from the one thing being read.
           <>
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <span className="eyebrow">Review grid</span>
-              <span className="data text-[0.6875rem] text-faint">
-                {documents.length} × {columns.length}
-              </span>
-            </div>
-            {/* -mx-6 so the header fill and row hairlines reach both edges. */}
+            <SectionTitle count={`${documents.length} × ${columns.length}`}>Review grid</SectionTitle>
+            {/* -mx-6 so the row hairlines reach both edges; the first and last
+                cells put the text back on the page's 24px edges. Column rules
+                stay: a review is a spreadsheet of long answers, often 20 wide. */}
             <div className="-mx-6 overflow-x-auto">
-              <table className="w-full border-collapse">
+              <table className="w-full border-collapse text-[0.8125rem]">
                 <thead>
-                  <tr className="border-y border-border bg-sunken text-left">
-                    <th className="sticky left-0 z-[1] min-w-56 bg-sunken py-2.5 pl-6 pr-3 text-xs font-semibold tracking-[0.04em] text-muted">
-                      Document
+                  <tr className="border-y border-rule text-left">
+                    <th className="sticky left-0 z-[1] min-w-56 bg-surface py-2 pr-3 pl-6 align-top font-medium text-muted">
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileText className="size-3.5 shrink-0" />
+                        Document
+                      </span>
                     </th>
                     {columns.map((col) => (
                       <th
                         key={col.id}
-                        className="min-w-56 border-l border-border px-3 py-2.5 last:pr-6 text-xs font-semibold tracking-[0.04em] text-muted"
+                        className="min-w-56 border-l border-rule px-3 py-2 align-top font-medium text-muted last:pr-6"
                         title={col.question}
                       >
-                        {col.question}
+                        <span className="flex items-start gap-1.5">
+                          <CircleHelp className="mt-0.5 size-3.5 shrink-0" />
+                          {col.question}
+                        </span>
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {documents.map((doc) => (
-                    <tr key={doc.id} className="border-t border-border">
-                      <td className="sticky left-0 z-[1] bg-surface py-2 pl-6 pr-3 text-[0.8125rem]">
+                    <tr key={doc.id} className="border-b border-rule">
+                      <td className="sticky left-0 z-[1] bg-surface py-2 pr-3 pl-6">
                         <span className="line-clamp-2">{doc.name}</span>
                       </td>
                       {columns.map((col) => {
                         const cell = byKey.get(`${doc.id}:${col.id}`);
                         return (
-                          <td key={col.id} className="border-l border-border px-3 py-2 last:pr-6 align-top">
+                          <td key={col.id} className="border-l border-rule px-3 py-2 align-top last:pr-6">
                             <CellView
                               cell={cell}
                               type={col.type}
@@ -280,7 +304,7 @@ export default function ReviewGrid() {
           }}
         >
           <div className="space-y-3 p-5">
-            <p className="text-xs text-muted">
+            <p className="text-sm text-muted">
               Saves this review's {columns.length} questions — not its answers — so the next matter can start from
               them in one click.
             </p>
@@ -288,41 +312,47 @@ export default function ReviewGrid() {
               <Input name="name" required defaultValue={suggestedWorkflowName(review?.name ?? "")} />
             </Field>
           </div>
-          <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-            <Button onClick={() => setSaving(false)}>Cancel</Button>
+          <ModalFooter>
+            <Button variant="ghost" onClick={() => setSaving(false)}>
+              Cancel
+            </Button>
             <Button type="submit" variant="primary">
               Save workflow
             </Button>
-          </div>
+          </ModalFooter>
         </form>
       </Modal>
 
       <Modal open={saved !== null} onClose={() => setSaved(null)} title="Saved">
-        <div className="p-5 text-[0.8125rem]">
+        <div className="p-5 text-sm">
           <p>
             <strong className="font-semibold">{saved}</strong> is now in your workflows. Starting a review on any
             matter can begin from it.
           </p>
         </div>
-        <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-          <Button onClick={() => setSaved(null)}>Close</Button>
-          <Link to="/workflows">
-            <Button variant="primary">View workflows</Button>
+        <ModalFooter>
+          <Button variant="ghost" onClick={() => setSaved(null)}>
+            Close
+          </Button>
+          <Link to="/workflows" className={buttonClass("primary")}>
+            View workflows
           </Link>
-        </div>
+        </ModalFooter>
       </Modal>
 
       <Modal open={brief !== null} onClose={() => setBrief(null)} title="Hand this to your agent">
         <div className="p-5">
-          <p className="mb-2 text-xs text-muted">
+          <p className="mb-2 text-sm text-muted">
             This app could not reach an agent directly. Paste the brief below into your agent's chat.
           </p>
-          <pre className="max-h-80 overflow-auto rounded-sm border border-border bg-sunken p-3 text-[0.6875rem] leading-relaxed whitespace-pre-wrap">
+          <pre className="max-h-80 overflow-auto rounded-sm bg-sunken p-3 text-xs leading-relaxed whitespace-pre-wrap">
             {brief}
           </pre>
         </div>
-        <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-          <Button onClick={() => setBrief(null)}>Close</Button>
+        <ModalFooter>
+          <Button variant="ghost" onClick={() => setBrief(null)}>
+            Close
+          </Button>
           <Button
             variant="primary"
             onClick={() => {
@@ -332,7 +362,7 @@ export default function ReviewGrid() {
           >
             Copy brief
           </Button>
-        </div>
+        </ModalFooter>
       </Modal>
     </>
   );
@@ -344,16 +374,17 @@ export default function ReviewGrid() {
  * failed the check. The third must never look like the first.
  */
 /**
- * Ten muted pairs from the design system. A categorical *data* value always
- * hashes to the same colour, so "Mutual" reads the same in every row and the
+ * The ten category families from the design system (tint fill, text role),
+ * which hold their contrast in dark mode too. A categorical *data* value always
+ * hashes to the same family, so "Mutual" reads the same in every row and the
  * eye can scan a column without reading it. This is the one place chroma is
- * welcome — it is data, not chrome.
+ * welcome — it is data, not chrome. Written out whole so the classes are built.
  */
 const PILL_COLORS = [
-  ["#FEF2F2", "#DC2626"], ["#ECFDF5", "#059669"], ["#EFF6FF", "#2563EB"],
-  ["#FFFBEB", "#D97706"], ["#F5F3FF", "#7C3AED"], ["#F0FDFA", "#0D9488"],
-  ["#FDF2F8", "#DB2777"], ["#FFF7ED", "#EA580C"], ["#FAF5FF", "#9333EA"],
-  ["#F0FDF4", "#16A34A"],
+  "bg-cat-0-tint text-cat-0-text", "bg-cat-1-tint text-cat-1-text", "bg-cat-2-tint text-cat-2-text",
+  "bg-cat-3-tint text-cat-3-text", "bg-cat-4-tint text-cat-4-text", "bg-cat-5-tint text-cat-5-text",
+  "bg-cat-6-tint text-cat-6-text", "bg-cat-7-tint text-cat-7-text", "bg-cat-8-tint text-cat-8-text",
+  "bg-cat-9-tint text-cat-9-text",
 ] as const;
 
 function pillColor(value: string) {
@@ -375,10 +406,10 @@ function isCategorical(value: string, type?: string): boolean {
 }
 
 function CellView({ cell, type, onOpen }: { cell?: Cell; type?: string; onOpen: () => void }) {
-  if (!cell) return <span className="text-xs text-faint">—</span>;
+  if (!cell) return <span className="text-muted">—</span>;
 
   if (cell.status === "not_found") {
-    return <span className="text-xs text-muted italic">not addressed</span>;
+    return <span className="text-muted italic">not addressed</span>;
   }
 
   if (cell.status === "rejected") {
@@ -388,7 +419,7 @@ function CellView({ cell, type, onOpen }: { cell?: Cell; type?: string; onOpen: 
           <TriangleAlert className="size-3" />
           unresolved
         </Badge>
-        <span className="mt-1 block text-[0.6875rem] text-muted line-clamp-2">{cell.rejected_reason}</span>
+        <span className="mt-1 line-clamp-2 block text-xs text-muted">{cell.rejected_reason}</span>
       </button>
     );
   }
@@ -396,7 +427,7 @@ function CellView({ cell, type, onOpen }: { cell?: Cell; type?: string; onOpen: 
   return (
     <button onClick={onOpen} className="w-full text-left" aria-label="Show the citation for this answer">
       <AnswerValue value={cell.value} type={type} />
-      <span className="mt-1 inline-flex items-center gap-1 text-[0.6875rem] link group-hover:underline">
+      <span className="link mt-1 inline-flex items-center gap-1 text-xs">
         <Quote className="size-3" />
         p.{cell.page_no}
       </span>
@@ -405,7 +436,7 @@ function CellView({ cell, type, onOpen }: { cell?: Cell; type?: string; onOpen: 
 }
 
 function AnswerValue({ value, type }: { value: string; type?: string }) {
-  if (!value) return <span className="block text-[0.8125rem] text-faint">—</span>;
+  if (!value) return <span className="block text-muted">—</span>;
 
   if (type === "bulleted_list") {
     // Imported packs ask for lists on 9 of 11 column sets; agents write them as
@@ -416,7 +447,7 @@ function AnswerValue({ value, type }: { value: string; type?: string }) {
       .filter(Boolean);
     if (items.length > 1) {
       return (
-        <ul className="list-disc space-y-0.5 pl-4 text-[0.8125rem] text-foreground">
+        <ul className="list-disc space-y-0.5 pl-4 text-foreground">
           {items.map((item, i) => (
             <li key={i}>{item}</li>
           ))}
@@ -426,18 +457,14 @@ function AnswerValue({ value, type }: { value: string; type?: string }) {
   }
 
   if (isCategorical(value, type)) {
-    const [bg, fg] = pillColor(value.toLowerCase());
     return (
-      <span
-        className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-normal"
-        style={{ backgroundColor: bg, color: fg }}
-      >
+      <span className={`inline-flex h-5 items-center rounded-full px-2 font-medium whitespace-nowrap ${pillColor(value.toLowerCase())}`}>
         {value}
       </span>
     );
   }
 
-  return <span className="block text-[0.8125rem] text-foreground">{value}</span>;
+  return <span className="block text-foreground">{value}</span>;
 }
 
 /** The evidence behind one cell — the reason to trust the grid at all. */
@@ -475,35 +502,39 @@ function CitationModal({
     <Modal open onClose={onClose} title={question}>
       <div className="space-y-4 p-5">
         <div>
-          <Eyebrow>Answer</Eyebrow>
-          <p className="mt-1 text-[0.8125rem]">
+          <Label>Answer</Label>
+          <p className="mt-1 text-sm">
             {cell.status === "rejected" ? <span className="text-muted italic">not shown — evidence failed</span> : cell.value}
           </p>
         </div>
 
         <div>
-          <Eyebrow right={cell.page_no ? `page ${cell.page_no}` : undefined}>Cited passage</Eyebrow>
-          <blockquote className="mt-1 border-l-2 border-border pl-3 text-[0.8125rem] text-muted">
+          <Label right={cell.page_no ? `page ${cell.page_no}` : undefined}>Cited passage</Label>
+          <blockquote className="mt-1.5 rounded-sm bg-sunken px-3 py-2 text-sm">
             {cell.quote || "— none given —"}
           </blockquote>
         </div>
 
         {cell.status === "rejected" ? (
-          <div className="rounded-sm border border-danger/25 bg-danger-tint p-3">
-            <Eyebrow>Why it was rejected</Eyebrow>
-            <p className="mt-1 text-[0.8125rem] text-danger">{cell.rejected_reason}</p>
+          <div className="rounded-sm bg-danger-tint px-3 py-2">
+            <p className="text-[0.8125rem] font-medium text-danger">Why it was rejected</p>
+            <p className="mt-0.5 text-sm text-danger">{cell.rejected_reason}</p>
           </div>
         ) : null}
 
         {showPage ? (
           <div>
-            <Eyebrow right={cell.page_no ? `page ${cell.page_no}` : undefined}>Source text</Eyebrow>
+            <Label right={cell.page_no ? `page ${cell.page_no}` : undefined}>Source text</Label>
             {pageError ? (
               <p className="mt-1 text-[0.8125rem] text-danger">{pageError}</p>
             ) : pageText === null ? (
-              <p className="mt-1 text-[0.8125rem] text-muted">Loading…</p>
+              <div className="mt-2.5 space-y-2">
+                <Skeleton className="w-full" />
+                <Skeleton className="w-5/6" />
+                <Skeleton className="w-2/3" />
+              </div>
             ) : (
-              <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded-sm border border-border bg-sunken p-3 font-sans text-[0.8125rem]">
+              <pre className="mt-1.5 max-h-72 overflow-auto rounded-sm bg-sunken p-3 font-sans text-[0.8125rem] whitespace-pre-wrap">
                 {pageText || "This page has no extracted text."}
               </pre>
             )}
@@ -515,19 +546,21 @@ function CitationModal({
           {cell.status === "answered" ? <Badge tone="success">quote verified in source</Badge> : null}
         </div>
       </div>
-      <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-        <Button onClick={onClose}>Close</Button>
+      <ModalFooter>
+        <Button variant="ghost" onClick={onClose}>
+          Close
+        </Button>
         {embedded ? (
           // New tabs are blocked inside the dashboard, so read the page here.
           <Button variant="primary" onClick={() => setShowPage(!showPage)} disabled={!cell.page_no}>
             {showPage ? "Hide page" : "Show page"}
           </Button>
         ) : (
-          <a href={`/api/documents/${doc.id}/file`} target="_blank" rel="noreferrer">
-            <Button variant="primary">Open document</Button>
+          <a href={`/api/documents/${doc.id}/file`} target="_blank" rel="noreferrer" className={buttonClass("primary")}>
+            Open document
           </a>
         )}
-      </div>
+      </ModalFooter>
     </Modal>
   );
 }

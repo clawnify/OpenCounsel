@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Briefcase, Building2, FileText, ListChecks, Plus, Search } from "lucide-react";
 import { api, type Matter } from "../api";
-import { Button, Empty, Field, Input, Modal, Toolbar } from "../components/ui";
+import { Button, Empty, Field, Input, Modal, ModalFooter, Skeleton, Toolbar } from "../components/ui";
+
+const TH = "h-8 px-3 font-medium whitespace-nowrap text-muted first:pl-4 last:pr-4";
+const TD = "px-3 whitespace-nowrap first:pl-4 last:pr-4";
 
 export default function Matters() {
   const [matters, setMatters] = useState<Matter[] | null>(null);
@@ -37,17 +40,24 @@ export default function Matters() {
 
   return (
     <>
-      <Toolbar title="Matters" subtitle="Every review starts with a matter">
-        <Input
-          type="search"
-          placeholder="Search matters…"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            void load(e.target.value);
-          }}
-          className="hidden w-56 sm:block"
-        />
+      <Toolbar
+        title="Matters"
+        subtitle={matters ? `${matters.length} matter${matters.length === 1 ? "" : "s"} · ${open} open` : undefined}
+      >
+        <div className="relative hidden sm:block">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" />
+          <Input
+            type="search"
+            placeholder="Search matters…"
+            aria-label="Search matters"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              void load(e.target.value);
+            }}
+            className="w-56 pl-8"
+          />
+        </div>
         <Button variant="primary" onClick={() => setCreating(true)}>
           <Plus className="size-4" />
           New matter
@@ -55,10 +65,27 @@ export default function Matters() {
       </Toolbar>
 
       {/* Full width, no max-width cap: a table page is the table. */}
-      <div className="p-6">
-        {error ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
+      <div>
+        {error ? <p className="px-4 pt-4 text-sm text-danger">{error}</p> : null}
 
-        {matters && matters.length === 0 ? (
+        {matters && matters.length === 0 && search ? (
+          // A search with no matches is not an empty workspace: say what was
+          // searched and offer to clear it, never the create action.
+          <Empty
+            title={`No matters match “${search}”`}
+            hint="Search looks at the matter name and the client."
+            action={
+              <Button
+                onClick={() => {
+                  setSearch("");
+                  void load("");
+                }}
+              >
+                Clear search
+              </Button>
+            }
+          />
+        ) : matters && matters.length === 0 ? (
           <Empty
             title="No matters yet."
             hint="A matter holds the documents for one deal, case or client — open one to start."
@@ -70,56 +97,55 @@ export default function Matters() {
             }
           />
         ) : (
-          // Full-bleed: the header row and the row hairlines are the table's
-          // frame. A card border around it would draw a second, redundant one.
-          <>
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <span className="eyebrow">Matters · {matters?.length ?? 0}</span>
-              <span className="data text-[0.6875rem] text-faint">{open} open</span>
-            </div>
-            {/* -mx-6 cancels the page padding so the header fill and the row
-                hairlines reach both edges; first:pl-6 / last:pr-6 puts the text
-                back in line with the page furniture above it. */}
-            <div className="-mx-6 overflow-x-auto">
-              <table className="w-full [&_td]:first:pl-6 [&_th]:first:pl-6">
-                <thead>
-                  <tr className="border-y border-border bg-sunken text-left">
-                    <th className="px-3 py-2.5 first:pl-6 last:pr-6 text-xs font-semibold tracking-[0.04em] text-muted">Matter</th>
-                    <th className="px-3 py-2.5 first:pl-6 last:pr-6 text-xs font-semibold tracking-[0.04em] text-muted">Client</th>
-                    <th className="px-3 py-2.5 first:pl-6 last:pr-6 text-right text-xs font-semibold tracking-[0.04em] text-muted">Documents</th>
-                    <th className="px-3 py-2.5 first:pl-6 last:pr-6 text-right text-xs font-semibold tracking-[0.04em] text-muted">Reviews</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(matters ?? []).map((m) => (
-                    <tr key={m.id} className="border-t border-border hover:bg-sunken">
-                      <td className="px-3 py-2.5 first:pl-6 last:pr-6">
-                        <Link to={`/matters/${m.id}`} className="link">
-                          {m.name}
-                        </Link>
-                      </td>
-                      <td className="px-3 py-2.5 first:pl-6 last:pr-6 text-[0.8125rem] text-muted">{m.client || "—"}</td>
-                      <td className="data px-3 py-2.5 first:pl-6 last:pr-6 text-right text-[0.8125rem]">{m.document_count ?? 0}</td>
-                      <td className="data px-3 py-2.5 first:pl-6 last:pr-6 text-right text-[0.8125rem]">{m.review_count ?? 0}</td>
-                    </tr>
-                  ))}
-                </tbody>
+          // The table runs on the white pane, edge to edge: its header row and
+          // the row hairlines are its only frame. first:pl-4 / last:pr-4 put the
+          // text on the toolbar's edges.
+          <div className="overflow-x-auto">
+            <table className="w-full text-[0.8125rem]">
+              <thead>
+                <tr className="border-b border-rule text-left">
+                  <th className={TH}><span className="inline-flex items-center gap-1.5"><Briefcase className="size-3.5" />Matter</span></th>
+                  <th className={TH}><span className="inline-flex items-center gap-1.5"><Building2 className="size-3.5" />Client</span></th>
+                  <th className={`${TH} text-right`}><span className="inline-flex items-center gap-1.5"><FileText className="size-3.5" />Documents</span></th>
+                  <th className={`${TH} text-right`}><span className="inline-flex items-center gap-1.5"><ListChecks className="size-3.5" />Reviews</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {matters === null
+                  ? [0, 1, 2].map((i) => (
+                      <tr key={i} className="h-8 border-b border-rule">
+                        <td className={TD}><Skeleton className="w-48" /></td>
+                        <td className={TD}><Skeleton className="w-32" /></td>
+                        <td className={TD}><Skeleton className="ml-auto w-6" /></td>
+                        <td className={TD}><Skeleton className="ml-auto w-6" /></td>
+                      </tr>
+                    ))
+                  : matters.map((m) => (
+                      <tr key={m.id} className="h-8 border-b border-rule hover:bg-sunken">
+                        <td className={TD}>
+                          <Link to={`/matters/${m.id}`} className="link">
+                            {m.name}
+                          </Link>
+                        </td>
+                        <td className={`${TD} text-muted`}>{m.client || "—"}</td>
+                        <td className={`${TD} data text-right`}>{m.document_count ?? 0}</td>
+                        <td className={`${TD} data text-right`}>{m.review_count ?? 0}</td>
+                      </tr>
+                    ))}
+              </tbody>
+              {matters && matters.length > 0 ? (
                 <tfoot>
-                  <tr className="border-t border-border bg-sunken">
-                    <td className="px-3 py-2 first:pl-6 text-xs text-muted" colSpan={2}>
+                  <tr className="h-8 text-muted">
+                    <td className={TD} colSpan={2}>
                       Total
                     </td>
-                    <td className="data px-3 py-2 last:pr-6 text-right text-xs text-muted">
-                      {(matters ?? []).reduce((n, m) => n + (m.document_count ?? 0), 0)}
-                    </td>
-                    <td className="data px-3 py-2 last:pr-6 text-right text-xs text-muted">
-                      {(matters ?? []).reduce((n, m) => n + (m.review_count ?? 0), 0)}
-                    </td>
+                    <td className={`${TD} data text-right`}>{matters.reduce((n, m) => n + (m.document_count ?? 0), 0)}</td>
+                    <td className={`${TD} data text-right`}>{matters.reduce((n, m) => n + (m.review_count ?? 0), 0)}</td>
                   </tr>
                 </tfoot>
-              </table>
-            </div>
-          </>
+              ) : null}
+            </table>
+          </div>
         )}
       </div>
 
@@ -138,12 +164,14 @@ export default function Matters() {
               <Input name="client" placeholder="e.g. Northstar Biotech" />
             </Field>
           </div>
-          <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-            <Button onClick={() => setCreating(false)}>Cancel</Button>
+          <ModalFooter>
+            <Button variant="ghost" onClick={() => setCreating(false)}>
+              Cancel
+            </Button>
             <Button type="submit" variant="primary">
               Open matter
             </Button>
-          </div>
+          </ModalFooter>
         </form>
       </Modal>
     </>

@@ -10,10 +10,24 @@
 // or none), and seeing it is how someone learns to ask for something narrower.
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Check, Download, Loader2, Sparkles, Trash2, X } from "lucide-react";
+import { useParams } from "react-router-dom";
+import { AlertTriangle, Check, Download, Loader2, Sparkles, Trash2, X } from "lucide-react";
 import { api, type Document, type Revision, type RevisionEdit } from "../api";
-import { Badge, Button, Chip, Empty, Field, Modal, Textarea, Toolbar } from "../components/ui";
+import {
+  Badge,
+  Button,
+  buttonClass,
+  Chip,
+  Empty,
+  Field,
+  IconButton,
+  Modal,
+  ModalFooter,
+  Skeleton,
+  Textarea,
+  Toolbar,
+  type Tone,
+} from "../components/ui";
 
 interface Loaded {
   revision: Revision;
@@ -57,17 +71,14 @@ export default function RedlinePage() {
 
   return (
     <>
-      <Toolbar title={document?.name ?? "Redline"} subtitle="Proposed changes">
-        {document ? (
-          <Link
-            to={`/matters/${document.matter_id}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2 text-sm text-muted hover:bg-sunken hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            Matter
-          </Link>
-        ) : null}
-        <Button variant="primary" onClick={() => setAsking(true)}>
+      <Toolbar
+        title={document?.name ?? "Redline"}
+        subtitle="Proposed changes"
+        back={{ to: document ? `/matters/${document.matter_id}` : "/matters", label: "Matter" }}
+      >
+        {/* Secondary: the solid action on this screen is the latest round's
+            build or download, the thing the page exists to produce. */}
+        <Button onClick={() => setAsking(true)}>
           <Sparkles className="size-4" />
           Propose changes
         </Button>
@@ -76,7 +87,15 @@ export default function RedlinePage() {
       <div className="space-y-8 p-6">
         {error ? <p className="text-sm text-danger">{error}</p> : null}
 
-        {rounds.length === 0 ? (
+        {!document ? (
+          error ? null : (
+            <div className="space-y-3">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="w-96 max-w-full" />
+              <Skeleton className="w-80 max-w-full" />
+            </div>
+          )
+        ) : rounds.length === 0 ? (
           <Empty
             title="No changes proposed yet."
             hint="Say what you want changed and the agent reads the document and proposes the edits. You approve them, then build a Word file with tracked changes."
@@ -88,11 +107,12 @@ export default function RedlinePage() {
             }
           />
         ) : (
-          rounds.map(({ revision, edits }) => (
+          rounds.map(({ revision, edits }, i) => (
             <Round
               key={revision.id}
               revision={revision}
               edits={edits}
+              latest={i === 0}
               building={building === revision.id}
               onBuild={() => void build(revision.id)}
               onToggle={async (editId, include) => {
@@ -116,6 +136,7 @@ export default function RedlinePage() {
 function Round({
   revision,
   edits,
+  latest,
   building,
   onBuild,
   onToggle,
@@ -123,6 +144,8 @@ function Round({
 }: {
   revision: Revision;
   edits: RevisionEdit[];
+  /** The newest round carries the screen's one solid action; older ones stay secondary. */
+  latest: boolean;
   building: boolean;
   onBuild: () => void;
   onToggle: (editId: string, include: boolean) => Promise<void>;
@@ -134,8 +157,8 @@ function Round({
     <section>
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <span className="eyebrow">{revision.name || "Proposed changes"}</span>
-          <p className="mt-0.5 text-[0.6875rem] text-faint">
+          <h2 className="text-[0.9375rem] font-semibold">{revision.name || "Proposed changes"}</h2>
+          <p className="mt-0.5 text-[0.8125rem] text-muted">
             {edits.length} edit{edits.length === 1 ? "" : "s"} · {keeping} kept
             {revision.revisions_found != null ? ` · ${revision.revisions_found} tracked changes in the file` : ""}
           </p>
@@ -145,26 +168,27 @@ function Round({
             // A plain link, not fetch-then-blob: the browser already knows how
             // to save a file the server names, and this is the one artefact the
             // whole screen exists to produce.
-            <a
-              href={`/api/revisions/${revision.id}/download`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-primary px-2 text-sm font-medium text-on-primary hover:bg-primary-hover"
-            >
+            <a href={`/api/revisions/${revision.id}/download`} className={buttonClass(latest ? "primary" : "secondary")}>
               <Download className="size-4" />
               Download .docx
             </a>
           ) : null}
-          <Button onClick={onBuild} disabled={building || keeping === 0} variant={revision.status === "ready" ? "secondary" : "primary"}>
+          <Button
+            onClick={onBuild}
+            disabled={building || keeping === 0}
+            variant={revision.status !== "ready" && latest ? "primary" : "secondary"}
+          >
             {building ? <Loader2 className="size-4 animate-spin" /> : null}
             {building ? "Building…" : revision.status === "ready" ? "Rebuild" : "Build redline"}
           </Button>
-          <Button variant="ghost" title="Delete this round" onClick={() => void onDelete()}>
+          <IconButton title="Delete this round" onClick={() => void onDelete()}>
             <Trash2 className="size-4" />
-          </Button>
+          </IconButton>
         </div>
       </div>
 
       {revision.status === "failed" && revision.error ? (
-        <p className="mb-3 text-xs text-danger">{revision.error}</p>
+        <p className="mb-3 text-[0.8125rem] text-danger">{revision.error}</p>
       ) : null}
 
       {/* Full-bleed, like every other list in the app: the hairlines reach both
@@ -178,7 +202,7 @@ function Round({
   );
 }
 
-const STATUS: Record<string, { tone: "success" | "warning" | "danger" | "neutral"; label: string }> = {
+const STATUS: Record<string, { tone: Tone; label: string }> = {
   applied: { tone: "success", label: "in the redline" },
   proposed: { tone: "neutral", label: "will be applied" },
   excluded: { tone: "neutral", label: "dropped" },
@@ -203,14 +227,14 @@ function Edit({
         <div className="min-w-0 flex-1 space-y-1.5">
           {/* Struck-through original above the replacement, which is how a
               redline reads in Word — the same shape here as in the file. */}
-          <p className="text-[0.8125rem] leading-relaxed text-muted line-through decoration-danger/50">{edit.anchor}</p>
-          <p className="text-[0.8125rem] leading-relaxed">
-            {edit.replacement || <span className="italic text-faint">(deleted)</span>}
+          <p className="text-sm leading-relaxed text-muted line-through decoration-danger-solid/50">{edit.anchor}</p>
+          <p className="text-sm leading-relaxed">
+            {edit.replacement || <span className="text-muted italic">(deleted)</span>}
           </p>
-          {edit.reason ? <p className="text-xs text-muted">{edit.reason}</p> : null}
+          {edit.reason ? <p className="text-[0.8125rem] text-muted">{edit.reason}</p> : null}
           {broken && edit.rejected_reason ? (
-            <p className="flex items-start gap-1.5 text-xs text-danger">
-              <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+            <p className="flex items-start gap-1.5 text-[0.8125rem] text-danger">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
               {edit.rejected_reason}
             </p>
           ) : null}
@@ -221,13 +245,12 @@ function Edit({
           {/* A rejected edit has nothing to toggle: its anchor names no single
               passage, so there is no version of it that could be applied. */}
           {edit.status !== "rejected" ? (
-            <Button
-              variant="ghost"
+            <IconButton
               title={dropped ? "Put this edit back" : "Drop this edit"}
               onClick={() => void onToggle(edit.id, dropped)}
             >
               {dropped ? <Check className="size-4" /> : <X className="size-4" />}
-            </Button>
+            </IconButton>
           ) : null}
         </div>
       </div>
@@ -296,20 +319,22 @@ function ProposeModal({
             }
           />
         </Field>
-        {error ? <p className="text-xs text-danger">{error}</p> : null}
+        {error ? <p className="text-[0.8125rem] text-danger">{error}</p> : null}
         {brief ? (
           <Field label="Send this to your agent instead">
-            <Textarea rows={6} readOnly value={brief} className="font-mono text-[0.6875rem]" />
+            <Textarea rows={6} readOnly value={brief} className="font-mono text-xs" />
           </Field>
         ) : null}
       </div>
-      <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-        <Button onClick={onClose}>Cancel</Button>
+      <ModalFooter>
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
         <Button variant="primary" onClick={() => void submit()} disabled={sending || !instruction.trim()}>
           {sending ? <Loader2 className="size-4 animate-spin" /> : null}
           {sending ? "Sending…" : "Ask the agent"}
         </Button>
-      </div>
+      </ModalFooter>
     </Modal>
   );
 }
