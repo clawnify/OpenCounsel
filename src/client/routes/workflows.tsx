@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, Trash2 } from "lucide-react";
 import { api, type Pack, type Workflow } from "../api";
-import { Badge, Button, Card, Chip, Empty, Eyebrow, Toolbar, Zone } from "../components/ui";
+import { Badge, Button, Card, Chip, Empty, IconButton, Label, SectionTitle, Skeleton, Toolbar, Zone } from "../components/ui";
 
 export default function Workflows() {
   const [workflows, setWorkflows] = useState<Workflow[] | null>(null);
@@ -41,11 +41,8 @@ export default function Workflows() {
         {error ? <p className="text-sm text-danger">{error}</p> : null}
 
         <section>
-          <div className="mb-1 flex items-baseline justify-between gap-3">
-            <span className="eyebrow">Library</span>
-            <span className="data text-[0.6875rem] text-faint">{packs.length} available</span>
-          </div>
-          <p className="mb-3 max-w-3xl text-xs text-muted">
+          <SectionTitle count={workflows ? `${packs.length} available` : undefined}>Library</SectionTitle>
+          <p className="-mt-1.5 mb-3 max-w-3xl text-sm text-muted">
               Practitioner-authored review criteria, published under the MIT licence by{" "}
               <a className="link" href="https://github.com/Open-Legal-Products/mike-workflows">
                 Open Legal Products
@@ -53,15 +50,23 @@ export default function Workflows() {
               . Importing copies a set into your workflows, where it is yours to edit.
           </p>
           <div className="-mx-6 divide-y divide-border border-y border-border">
+            {!workflows
+              ? [0, 1, 2].map((i) => (
+                  <div key={i} className="flex min-h-12 items-center gap-3 px-6 py-2">
+                    <Skeleton className="w-56" />
+                    <Skeleton className="ml-auto w-16" />
+                  </div>
+                ))
+              : null}
             {packs.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 px-6 py-2.5">
+              <div key={p.id} className="flex min-h-12 items-center gap-3 px-6 py-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-[0.8125rem]">{p.name}</span>
+                    <span className="truncate">{p.name}</span>
                     <Chip>{p.column_count} columns</Chip>
                     {p.jurisdictions && p.jurisdictions !== "General" ? <Chip>{p.jurisdictions}</Chip> : null}
                   </div>
-                  <p className="mt-0.5 line-clamp-1 text-[0.6875rem] text-faint">{p.practice}</p>
+                  <p className="mt-0.5 line-clamp-1 text-[0.8125rem] text-muted">{p.practice}</p>
                 </div>
                 {imported.has(p.id) ? (
                   <Badge tone="success">imported</Badge>
@@ -76,58 +81,59 @@ export default function Workflows() {
           </div>
         </section>
 
-        {workflows && workflows.length === 0 ? (
-          <Empty
-            title="No workflows of your own yet."
-            hint="Import one from the library above, or open a review that worked and choose “Save as workflow”."
-          />
-        ) : (
-          (workflows ?? []).map((w) => (
-            <Card key={w.id}>
-              <Zone>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <Eyebrow>Workflow</Eyebrow>
-                    <h2 className="mt-1 text-base font-semibold">{w.name}</h2>
-                    {w.description ? <p className="text-xs text-muted">{w.description}</p> : null}
-                    {w.source_url ? (
-                      <p className="mt-1 text-[0.6875rem] text-faint">
-                        {w.author} ·{" "}
-                        <a className="link" href={w.source_url}>
-                          {w.license}
-                        </a>
-                      </p>
-                    ) : null}
+        <section className="space-y-4">
+          <SectionTitle count={workflows ? workflows.length : undefined}>Your workflows</SectionTitle>
+          {workflows && workflows.length === 0 ? (
+            <Empty
+              title="No workflows of your own yet."
+              hint="Import one from the library above, or open a review that worked and choose “Save as workflow”."
+            />
+          ) : (
+            (workflows ?? []).map((w) => (
+              <Card key={w.id}>
+                <Zone>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="text-[1.0625rem] font-semibold">{w.name}</h2>
+                      {w.description ? <p className="mt-0.5 text-sm text-muted">{w.description}</p> : null}
+                      {w.source_url ? (
+                        <p className="mt-1 text-[0.8125rem] text-muted">
+                          {w.author} ·{" "}
+                          <a className="link" href={w.source_url}>
+                            {w.license}
+                          </a>
+                        </p>
+                      ) : null}
+                    </div>
+                    <IconButton
+                      title={`Delete ${w.name}`}
+                      onClick={async () => {
+                        await api.deleteWorkflow(w.id);
+                        await load();
+                      }}
+                    >
+                      <Trash2 className="size-4" />
+                    </IconButton>
                   </div>
-                  <Button
-                    variant="ghost"
-                    title={`Delete ${w.name}`}
-                    onClick={async () => {
-                      await api.deleteWorkflow(w.id);
-                      await load();
-                    }}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              </Zone>
-              <Zone>
-                <Eyebrow right={`${w.columns.length} columns`}>Questions</Eyebrow>
-                <ol className="mt-2 space-y-2">
-                  {w.columns.map((col) => (
-                    <li key={col.key} className="text-[0.8125rem]">
-                      <div className="flex items-start gap-2">
-                        <Chip>{col.type && col.type !== "text" ? col.type.replace("_", " ") : col.key}</Chip>
-                        <span className="min-w-0 flex-1 font-medium">{col.question}</span>
-                      </div>
-                      {col.hint ? <p className="mt-0.5 pl-1 text-[0.6875rem] text-muted line-clamp-2">{col.hint}</p> : null}
-                    </li>
-                  ))}
-                </ol>
-              </Zone>
-            </Card>
-          ))
-        )}
+                </Zone>
+                <Zone>
+                  <Label right={`${w.columns.length} columns`}>Questions</Label>
+                  <ol className="mt-2 space-y-2">
+                    {w.columns.map((col) => (
+                      <li key={col.key} className="text-sm">
+                        <div className="flex items-start gap-2">
+                          <Chip>{col.type && col.type !== "text" ? col.type.replace("_", " ") : col.key}</Chip>
+                          <span className="min-w-0 flex-1 font-medium">{col.question}</span>
+                        </div>
+                        {col.hint ? <p className="mt-0.5 line-clamp-2 pl-1 text-[0.8125rem] text-muted">{col.hint}</p> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </Zone>
+              </Card>
+            ))
+          )}
+        </section>
       </div>
     </>
   );

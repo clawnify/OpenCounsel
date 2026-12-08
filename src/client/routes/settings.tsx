@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bot } from "lucide-react";
 import { api } from "../api";
-import { Card, Chip, Eyebrow, Toolbar, Zone } from "../components/ui";
+import { Card, Chip, Select, Skeleton, Toolbar, Zone } from "../components/ui";
 
 interface AgentState {
   available: boolean;
@@ -50,40 +50,46 @@ export default function Settings() {
       <div className="mx-auto max-w-[75rem] p-6">
         <Card>
           <Zone>
-            <Eyebrow right={state?.available ? undefined : "unavailable"}>Reviewing agent</Eyebrow>
-            <p className="mt-1 text-xs text-muted">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-[1.0625rem] font-semibold">Reviewing agent</h2>
+              {state && !state.available ? <span className="text-[0.8125rem] text-muted">unavailable</span> : null}
+            </div>
+            <p className="mt-1 text-sm text-muted">
               Reviews are handed to your agent, which reads each document and posts answers back here. Every answer it
               sends is checked against the document before this app will show it.
             </p>
 
             {!state ? (
-              <p className="mt-2 text-xs text-faint">Loading…</p>
+              <div className="mt-3 space-y-2">
+                <Skeleton className="w-40" />
+                <Skeleton className="w-72 max-w-full" />
+              </div>
             ) : !state.available ? (
-              <p className="mt-2 text-xs text-warning">
+              <p className="mt-2 text-[0.8125rem] text-warning">
                 This deployment can't reach the platform, so “Run review” falls back to a brief you paste into your
                 agent's chat.
               </p>
             ) : !state.reachable ? (
-              <p className="mt-2 text-xs text-danger">Couldn't reach the platform to list your agents. Try again shortly.</p>
+              <p className="mt-2 text-[0.8125rem] text-danger">Couldn't reach the platform to list your agents. Try again shortly.</p>
             ) : state.servers.length === 0 ? (
-              <p className="mt-2 text-xs text-warning">No agents in this organization yet.</p>
+              <p className="mt-2 text-[0.8125rem] text-warning">No agents in this organization yet.</p>
             ) : state.servers.length === 1 ? (
               <div className="mt-2">
                 <Chip>
                   <Bot className="size-3" /> {state.servers[0].name || state.servers[0].id}
                 </Chip>
-                <p className="mt-1 text-[0.6875rem] text-faint">
+                <p className="mt-1 text-[0.8125rem] text-muted">
                   Your only agent — nothing to choose. Reviews go here.
                 </p>
               </div>
             ) : (
               <div className="mt-2">
-                <select
+                <Select
                   value={state.server_id ?? ""}
                   disabled={saving}
                   onChange={(e) => void choose(e.target.value)}
                   aria-label="Agent that runs reviews"
-                  className="h-9 w-full max-w-sm rounded-sm border border-border bg-surface px-2 text-[0.8125rem] focus:border-ring focus:outline-none"
+                  className="max-w-sm"
                 >
                   <option value="">Choose an agent…</option>
                   {state.servers.map((s) => (
@@ -92,9 +98,9 @@ export default function Settings() {
                       {s.status && s.status !== "ready" ? ` (${s.status})` : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {!state.server_id ? (
-                  <p className="mt-1 text-[0.6875rem] text-warning">
+                  <p className="mt-1 text-[0.8125rem] text-warning">
                     You have more than one agent. Pick the one that runs reviews — the platform won't choose for you, so
                     “Run review” can't start until this is set.
                   </p>
@@ -102,7 +108,7 @@ export default function Settings() {
               </div>
             )}
 
-            {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
+            {error ? <p className="mt-2 text-[0.8125rem] text-danger">{error}</p> : null}
           </Zone>
         </Card>
       </div>

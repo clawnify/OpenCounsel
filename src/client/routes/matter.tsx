@@ -2,7 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AlertTriangle, FileText, Loader2, PenLine, Plus, Trash2, Upload } from "lucide-react";
 import { api, type Document, type Matter, type ReviewSummary, type Workflow } from "../api";
-import { Badge, Button, Chip, Empty, Field, Input, Modal, Toolbar } from "../components/ui";
+import {
+  Badge,
+  Button,
+  buttonClass,
+  Chip,
+  Empty,
+  Field,
+  IconButton,
+  Input,
+  Label,
+  Modal,
+  ModalFooter,
+  SectionTitle,
+  Select,
+  Skeleton,
+  Textarea,
+  Toolbar,
+} from "../components/ui";
 
 export default function MatterPage() {
   const { id = "" } = useParams();
@@ -84,12 +101,13 @@ export default function MatterPage() {
     }
   }
 
+  const loaded = matter !== null;
   const ready = documents.filter((d) => d.extract_status === "ready").length;
   const failed = documents.filter((d) => d.extract_status === "failed");
 
   return (
     <>
-      <Toolbar title={matter?.name ?? "Matter"} subtitle={matter?.client || undefined}>
+      <Toolbar title={matter?.name ?? "Matter"} subtitle={matter?.client || undefined} back={{ to: "/matters", label: "Matters" }}>
         <Button onClick={() => fileInput.current?.click()}>
           <Upload className="size-4" />
           Upload
@@ -114,11 +132,12 @@ export default function MatterPage() {
         {error ? <p className="text-sm text-danger">{error}</p> : null}
 
         <section>
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <span className="eyebrow">Documents · {documents.length}</span>
-            <span className="data text-[0.6875rem] text-faint">{ready} readable</span>
-          </div>
-          {documents.length === 0 ? (
+          <SectionTitle count={loaded ? documents.length : undefined} right={loaded && documents.length > 0 ? <span className="data">{ready} readable</span> : undefined}>
+            Documents
+          </SectionTitle>
+          {!loaded ? (
+            <RowsSkeleton />
+          ) : documents.length === 0 ? (
             <Empty
               title="No documents yet."
               hint="Upload the PDFs or Word files you want reviewed. Text is extracted on upload so citations can be checked against it."
@@ -132,9 +151,9 @@ export default function MatterPage() {
           ) : (
             <div className="-mx-6 divide-y divide-border border-y border-border">
               {documents.map((d) => (
-                <div key={d.id} className="flex items-center gap-3 px-6 py-2.5">
-                  <FileText className="size-4 shrink-0 text-faint" />
-                  <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{d.name}</span>
+                <div key={d.id} className="flex min-h-12 items-center gap-3 px-6 py-2">
+                  <FileText className="size-4 shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1 truncate">{d.name}</span>
                   {d.extract_status === "ready" ? (
                     <Chip>
                       {d.page_count} {d.locator_kind === "page" ? "pages" : "blocks"}
@@ -157,7 +176,7 @@ export default function MatterPage() {
                   {d.extract_status === "ready" && isWord(d) ? (
                     <Link
                       to={`/documents/${d.id}/redline`}
-                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm text-muted hover:bg-sunken hover:text-foreground"
+                      className={buttonClass("ghost")}
                       title={`Propose changes to ${d.name}`}
                     >
                       <PenLine className="size-4" />
@@ -172,8 +191,7 @@ export default function MatterPage() {
                       Read text
                     </Button>
                   ) : null}
-                  <Button
-                    variant="ghost"
+                  <IconButton
                     title={`Delete ${d.name}`}
                     onClick={async () => {
                       await api.deleteDocument(d.id);
@@ -181,24 +199,24 @@ export default function MatterPage() {
                     }}
                   >
                     <Trash2 className="size-4" />
-                  </Button>
+                  </IconButton>
                 </div>
               ))}
             </div>
           )}
-          {uploading > 0 ? <p className="mt-3 text-xs text-muted">Uploading… {uploading} left</p> : null}
+          {uploading > 0 ? <p className="mt-3 text-[0.8125rem] text-muted">Uploading… {uploading} left</p> : null}
           {extracting.size > 0 ? (
-            <p className="mt-3 text-xs text-muted">
+            <p className="mt-3 text-[0.8125rem] text-muted">
               Reading {extracting.size} document{extracting.size === 1 ? "" : "s"} — a long agreement takes a
               while, and each one becomes reviewable as it finishes.
             </p>
           ) : null}
           {failed.length > 0 ? (
             <div className="mt-4">
-              <span className="eyebrow">Could not be read</span>
-              <ul className="mt-2 space-y-1">
+              <Label>Could not be read</Label>
+              <ul className="mt-1.5 space-y-1">
                 {failed.map((d) => (
-                  <li key={d.id} className="text-xs text-muted">
+                  <li key={d.id} className="text-[0.8125rem] text-muted">
                     <span className="text-foreground">{d.name}</span> — {d.extract_error}
                   </li>
                 ))}
@@ -208,10 +226,10 @@ export default function MatterPage() {
         </section>
 
         <section>
-          <div className="mb-3">
-            <span className="eyebrow">Reviews · {reviews.length}</span>
-          </div>
-          {reviews.length === 0 ? (
+          <SectionTitle count={loaded ? reviews.length : undefined}>Reviews</SectionTitle>
+          {!loaded ? (
+            <RowsSkeleton />
+          ) : reviews.length === 0 ? (
             <Empty
               title="No reviews on this matter."
               hint={
@@ -219,14 +237,22 @@ export default function MatterPage() {
                   ? "Upload at least one readable document first."
                   : "A review is a set of questions asked of every document at once."
               }
+              action={
+                ready > 0 ? (
+                  <Button onClick={() => setStarting(true)}>
+                    <Plus className="size-4" />
+                    New review
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="-mx-6 divide-y divide-border border-y border-border">
               {reviews.map((r) => (
-                <Link key={r.id} to={`/reviews/${r.id}`} className="flex items-center gap-3 px-6 py-2.5 hover:bg-sunken">
-                  <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{r.name}</span>
+                <Link key={r.id} to={`/reviews/${r.id}`} className="flex min-h-12 items-center gap-3 px-6 py-2 hover:bg-sunken">
+                  <span className="min-w-0 flex-1 truncate">{r.name}</span>
                   <Chip>{r.column_count} columns</Chip>
-                  <span className="data text-[0.8125rem] text-muted">{r.answered} answered</span>
+                  <span className="data text-[0.8125rem] whitespace-nowrap text-muted">{r.answered} answered</span>
                   {r.rejected > 0 ? <Badge tone="danger">{r.rejected} unresolved</Badge> : null}
                 </Link>
               ))}
@@ -315,38 +341,50 @@ function NewReviewModal({
           </Field>
           {workflows.length > 0 ? (
             <Field label="Start from a workflow" hint="Or leave blank and write the questions below.">
-              <select
-                name="workflow"
-                className="h-9 w-full rounded-sm border border-border bg-surface px-2 text-[0.8125rem] focus:border-ring focus:outline-none"
-              >
+              <Select name="workflow">
                 <option value="">— write my own questions —</option>
                 {workflows.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name} ({w.columns.length} columns)
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           ) : null}
           <Field label="Questions" hint="One per line. Each becomes a column asked of every document.">
-            <textarea
+            <Textarea
               rows={5}
               value={questions}
               onChange={(e) => setQuestions(e.target.value)}
               placeholder={"Is the NDA mutual or unilateral?\nWhat is the governing law?\nHow long do confidentiality obligations survive?"}
-              className="w-full rounded-sm border border-border bg-surface px-2.5 py-2 text-[0.8125rem] placeholder:text-faint focus:border-ring focus:outline-none"
             />
           </Field>
-          {error ? <p className="text-xs text-danger">{error}</p> : null}
+          {error ? <p className="text-[0.8125rem] text-danger">{error}</p> : null}
         </div>
-        <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-          <Button onClick={onClose}>Cancel</Button>
+        <ModalFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
           <Button type="submit" variant="primary">
             Create review
           </Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
+  );
+}
+
+/** Loading: the shape of the rows that are coming, full-bleed like the rows themselves. */
+function RowsSkeleton() {
+  return (
+    <div className="-mx-6 divide-y divide-border border-y border-border">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex min-h-12 items-center gap-3 px-6 py-2">
+          <Skeleton className="w-64" />
+          <Skeleton className="ml-auto w-16" />
+        </div>
+      ))}
+    </div>
   );
 }
 
